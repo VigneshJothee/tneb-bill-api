@@ -104,3 +104,81 @@ template:
             {{ ((eb - sm) / eb * 100) | round(1) if eb > 0 else 'unknown' }}
           eb_cost: "{{ states('sensor.tneb_amount_due') }}"
           smart_meter_cost: "{{ states('sensor.energy_meter_eb_cost') | round(2) }}"
+
+      - name: "EB Forecasted Cost"
+        unit_of_measurement: "INR"
+        icon: mdi:crystal-ball
+        state: >-
+          {% set units_now = states('sensor.energy_meter_total_energy') | float(0) %}
+          {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
+          {% if units_now > 0 and reset_date not in ['unknown', '', '0'] %}
+            {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
+            {% set days = ((now() - start).total_seconds() / 86400) | round(1) %}
+            {% if days >= 1 %}
+              {% set daily_avg = units_now / days %}
+              {% set projected = (daily_avg * 60) | round(0) %}
+              {% if projected <= 500 %}
+                {% if projected <= 200 %}
+                  {% set charge = 0 %}
+                {% elif projected <= 400 %}
+                  {% set charge = 4.70 * (projected - 200) %}
+                {% else %}
+                  {% set charge = (4.70 * 200) + 6.30 * (projected - 400) %}
+                {% endif %}
+              {% else %}
+                {% set base = (4.70 * 300) + (6.30 * 100) %}
+                {% if projected <= 600 %}
+                  {% set charge = base + 8.40 * (projected - 500) %}
+                {% elif projected <= 800 %}
+                  {% set charge = base + (8.40 * 100) + 9.45 * (projected - 600) %}
+                {% elif projected <= 1000 %}
+                  {% set charge = base + (8.40 * 100) + (9.45 * 200) + 10.50 * (projected - 800) %}
+                {% else %}
+                  {% set charge = base + (8.40 * 100) + (9.45 * 200) + (10.50 * 200) + 11.55 * (projected - 1000) %}
+                {% endif %}
+              {% endif %}
+              {{ charge | round(2) }}
+            {% else %}
+              unknown
+            {% endif %}
+          {% else %}
+            unknown
+          {% endif %}
+        attributes:
+          daily_average_units: >-
+            {% set units_now = states('sensor.energy_meter_total_energy') | float(0) %}
+            {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
+            {% if units_now > 0 and reset_date not in ['unknown', '', '0'] %}
+              {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
+              {% set days = ((now() - start).total_seconds() / 86400) | round(1) %}
+              {{ (units_now / days) | round(1) if days >= 1 else 'unknown' }}
+            {% else %}
+              unknown
+            {% endif %}
+          projected_units: >-
+            {% set units_now = states('sensor.energy_meter_total_energy') | float(0) %}
+            {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
+            {% if units_now > 0 and reset_date not in ['unknown', '', '0'] %}
+              {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
+              {% set days = ((now() - start).total_seconds() / 86400) | round(1) %}
+              {{ ((units_now / days) * 60) | round(0) if days >= 1 else 'unknown' }}
+            {% else %}
+              unknown
+            {% endif %}
+          days_elapsed: >-
+            {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
+            {% if reset_date not in ['unknown', '', '0'] %}
+              {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
+              {{ ((now() - start).total_seconds() / 86400) | round(1) }}
+            {% else %}
+              unknown
+            {% endif %}
+          days_remaining: >-
+            {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
+            {% if reset_date not in ['unknown', '', '0'] %}
+              {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
+              {% set days = ((now() - start).total_seconds() / 86400) | round(1) %}
+              {{ (60 - days) | round(0) if days < 60 else 0 }}
+            {% else %}
+              unknown
+            {% endif %}

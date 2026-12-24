@@ -112,8 +112,7 @@ template:
           {% set units_now = states('sensor.energy_meter_total_energy') | float(0) %}
           {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
           {% if units_now > 0 and reset_date not in ['unknown', '', '0'] %}
-            {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
-            {% set days = ((now() - start).total_seconds() / 86400) | round(1) %}
+            {% set days = ((as_timestamp(now()) - as_timestamp(strptime(reset_date, '%Y-%m-%d %H:%M'))) / 86400) | round(1) %}
             {% if days >= 1 %}
               {% set daily_avg = units_now / days %}
               {% set projected = (daily_avg * 60) | round(0) %}
@@ -149,8 +148,7 @@ template:
             {% set units_now = states('sensor.energy_meter_total_energy') | float(0) %}
             {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
             {% if units_now > 0 and reset_date not in ['unknown', '', '0'] %}
-              {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
-              {% set days = ((now() - start).total_seconds() / 86400) | round(1) %}
+              {% set days = ((as_timestamp(now()) - as_timestamp(strptime(reset_date, '%Y-%m-%d %H:%M'))) / 86400) | round(1) %}
               {{ (units_now / days) | round(1) if days >= 1 else 'unknown' }}
             {% else %}
               unknown
@@ -159,8 +157,7 @@ template:
             {% set units_now = states('sensor.energy_meter_total_energy') | float(0) %}
             {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
             {% if units_now > 0 and reset_date not in ['unknown', '', '0'] %}
-              {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
-              {% set days = ((now() - start).total_seconds() / 86400) | round(1) %}
+              {% set days = ((as_timestamp(now()) - as_timestamp(strptime(reset_date, '%Y-%m-%d %H:%M'))) / 86400) | round(1) %}
               {{ ((units_now / days) * 60) | round(0) if days >= 1 else 'unknown' }}
             {% else %}
               unknown
@@ -168,16 +165,14 @@ template:
           days_elapsed: >-
             {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
             {% if reset_date not in ['unknown', '', '0'] %}
-              {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
-              {{ ((now() - start).total_seconds() / 86400) | round(1) }}
+              {{ ((as_timestamp(now()) - as_timestamp(strptime(reset_date, '%Y-%m-%d %H:%M'))) / 86400) | round(1) }}
             {% else %}
               unknown
             {% endif %}
           days_remaining: >-
             {% set reset_date = states('input_text.smart_meter_last_reading_date') %}
             {% if reset_date not in ['unknown', '', '0'] %}
-              {% set start = strptime(reset_date, '%Y-%m-%d %H:%M') %}
-              {% set days = ((now() - start).total_seconds() / 86400) | round(1) %}
+              {% set days = ((as_timestamp(now()) - as_timestamp(strptime(reset_date, '%Y-%m-%d %H:%M'))) / 86400) | round(1) %}
               {{ (60 - days) | round(0) if days < 60 else 0 }}
             {% else %}
               unknown

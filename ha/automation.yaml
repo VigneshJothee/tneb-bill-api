@@ -54,4 +54,25 @@
           Units: {{ trigger.json.bill.extra.unitsConsumed }} kWh
           Due: {{ trigger.json.bill.dueDate }}
           Period: {{ trigger.json.bill.billPeriod }}
+
+    - delay:
+        seconds: 5
+
+    - action: notify.notify
+      data:
+        title: "EB vs Smart Meter Comparison"
+        message: >-
+          EB Meter: {{ trigger.json.bill.extra.unitsConsumed }} kWh
+          Smart Meter: {{ states('sensor.energy_meter_total_energy') | round(1) }} kWh
+          Difference: {{ (trigger.json.bill.extra.unitsConsumed | float - states('sensor.energy_meter_total_energy') | float) | round(1) }} kWh
+          EB Cost: Rs.{{ trigger.json.bill.amountDue }}
+          Smart Meter Cost: Rs.{{ states('sensor.energy_meter_eb_cost') | round(2) }}
+
+    - action: script.energy_meter_reading_reset
+      data: {}
+
+    - action: notify.notify
+      data:
+        title: "Smart Meter Reset"
+        message: "Energy meter readings have been reset for the new billing cycle."
   mode: single

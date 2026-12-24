@@ -87,3 +87,20 @@ template:
         state: >-
           {% set extra = state_attr('sensor.tneb_bill_status', 'extra') %}
           {{ extra.tariff | default('unknown') if extra else 'unknown' }}
+
+      - name: "EB vs Smart Meter Difference"
+        unit_of_measurement: "kWh"
+        icon: mdi:scale-balance
+        state: >-
+          {% set eb = states('sensor.tneb_units_consumed') | float(0) %}
+          {% set sm = states('sensor.energy_meter_total_energy') | float(0) %}
+          {{ (eb - sm) | round(1) if eb > 0 else 'unknown' }}
+        attributes:
+          eb_units: "{{ states('sensor.tneb_units_consumed') }}"
+          smart_meter_units: "{{ states('sensor.energy_meter_total_energy') | round(1) }}"
+          deviation_pct: >-
+            {% set eb = states('sensor.tneb_units_consumed') | float(0) %}
+            {% set sm = states('sensor.energy_meter_total_energy') | float(0) %}
+            {{ ((eb - sm) / eb * 100) | round(1) if eb > 0 else 'unknown' }}
+          eb_cost: "{{ states('sensor.tneb_amount_due') }}"
+          smart_meter_cost: "{{ states('sensor.energy_meter_eb_cost') | round(2) }}"

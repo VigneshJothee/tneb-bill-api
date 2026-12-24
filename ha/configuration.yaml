@@ -1,15 +1,15 @@
-# Add this to your Home Assistant configuration.yaml
-# Replace TNEB_API_HOST with your Docker host IP (e.g. 192.168.1.50)
-# Replace YOUR_API_KEY with the API_KEY from your .env
+# Add these sections to your Home Assistant configuration.yaml
+# Replace TNEB_API_HOST with your Docker host IP
+# Add tneb_api_key to your secrets.yaml
 
 rest:
   - resource: http://TNEB_API_HOST:8095/v1/bills/fetch
     method: POST
     headers:
       Content-Type: application/json
-      x-api-key: YOUR_API_KEY
+      x-api-key: !secret tneb_api_key
     payload: '{"serviceNumber": "05232001562", "mobile": "8270525420"}'
-    scan_interval: 21600  # 6 hours
+    scan_interval: 21600
     sensor:
       - name: "TNEB Bill Status"
         value_template: "{{ value_json.status }}"
@@ -23,9 +23,7 @@ rest:
           - billNumber
           - billPeriod
           - extra
-          - provider
           - fetchedAt
-          - cached
 
 template:
   - sensor:
@@ -42,46 +40,50 @@ template:
         device_class: date
         state: "{{ state_attr('sensor.tneb_bill_status', 'dueDate') | default('unknown') }}"
 
-      - name: "TNEB Bill Date"
-        icon: mdi:calendar
-        device_class: date
-        state: "{{ state_attr('sensor.tneb_bill_status', 'billDate') | default('unknown') }}"
-
-      - name: "TNEB Bill Period"
-        icon: mdi:calendar-range
-        state: "{{ state_attr('sensor.tneb_bill_status', 'billPeriod') | default('unknown') }}"
-
       - name: "TNEB Units Consumed"
         unit_of_measurement: "kWh"
         icon: mdi:flash
         state_class: total
-        state: "{{ state_attr('sensor.tneb_bill_status', 'extra').unitsConsumed | default(0) | float }}"
+        state: >-
+          {% set extra = state_attr('sensor.tneb_bill_status', 'extra') %}
+          {{ extra.unitsConsumed | default(0) | float if extra else 0 }}
         attributes:
-          initial_reading: "{{ state_attr('sensor.tneb_bill_status', 'extra').initialReading | default('unknown') }}"
-          final_reading: "{{ state_attr('sensor.tneb_bill_status', 'extra').finalReading | default('unknown') }}"
+          initial_reading: >-
+            {% set extra = state_attr('sensor.tneb_bill_status', 'extra') %}
+            {{ extra.initialReading | default('unknown') if extra else 'unknown' }}
+          final_reading: >-
+            {% set extra = state_attr('sensor.tneb_bill_status', 'extra') %}
+            {{ extra.finalReading | default('unknown') if extra else 'unknown' }}
 
       - name: "TNEB Energy Charges"
         unit_of_measurement: "INR"
         icon: mdi:currency-inr
-        state: "{{ state_attr('sensor.tneb_bill_status', 'extra').energyCharges | default(0) | float }}"
+        state: >-
+          {% set extra = state_attr('sensor.tneb_bill_status', 'extra') %}
+          {{ extra.energyCharges | default(0) | float if extra else 0 }}
 
       - name: "TNEB Govt Subsidy"
         unit_of_measurement: "INR"
         icon: mdi:hand-coin
-        state: "{{ state_attr('sensor.tneb_bill_status', 'extra').govtSubsidy | default(0) | float }}"
-
-      - name: "TNEB Tariff"
-        icon: mdi:tag
-        state: "{{ state_attr('sensor.tneb_bill_status', 'extra').tariff | default('unknown') }}"
-
-      - name: "TNEB Meter Number"
-        icon: mdi:meter-electric
-        state: "{{ state_attr('sensor.tneb_bill_status', 'extra').meterNumber | default('unknown') }}"
+        state: >-
+          {% set extra = state_attr('sensor.tneb_bill_status', 'extra') %}
+          {{ extra.govtSubsidy | default(0) | float if extra else 0 }}
 
       - name: "TNEB Cost Per Unit"
         unit_of_measurement: "INR/kWh"
         icon: mdi:calculator
         state: >-
-          {% set units = state_attr('sensor.tneb_bill_status', 'extra').unitsConsumed | default(0) | float %}
+          {% set extra = state_attr('sensor.tneb_bill_status', 'extra') %}
+          {% set units = extra.unitsConsumed | default(0) | float if extra else 0 %}
           {% set amount = state_attr('sensor.tneb_bill_status', 'amountDue') | default(0) | float %}
           {{ (amount / units) | round(2) if units > 0 else 0 }}
+
+      - name: "TNEB Bill Period"
+        icon: mdi:calendar-range
+        state: "{{ state_attr('sensor.tneb_bill_status', 'billPeriod') | default('unknown') }}"
+
+      - name: "TNEB Tariff"
+        icon: mdi:tag
+        state: >-
+          {% set extra = state_attr('sensor.tneb_bill_status', 'extra') %}
+          {{ extra.tariff | default('unknown') if extra else 'unknown' }}

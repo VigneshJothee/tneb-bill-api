@@ -1,42 +1,57 @@
 # Add this to your Home Assistant automations.yaml
-# This automation triggers when the bill monitor detects a new bill
+# Webhook URL: http://HA_IP:8123/api/webhook/tneb-bill-generated
 
-- alias: "TNEB Bill Generated"
-  id: tneb_bill_generated
-  trigger:
-    - platform: webhook
+- id: tneb_bill_generated
+  alias: TNEB Bill Generated Notification
+  description: Triggered by TNEB Bill API webhook when a new bill is detected
+  triggers:
+    - trigger: webhook
       webhook_id: tneb-bill-generated
       allowed_methods:
         - POST
       local_only: true
-  action:
-    # Update the REST sensor immediately
-    - service: homeassistant.update_entity
+  conditions: []
+  actions:
+    - action: homeassistant.update_entity
       target:
         entity_id: sensor.tneb_bill_status
 
-    # Send notification
-    - service: notify.notify
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.eb_bill_amount
+      data:
+        value: "{{ trigger.json.bill.amountDue | float(0) }}"
+
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.eb_units_accessed
+      data:
+        value: "{{ trigger.json.bill.extra.unitsConsumed | float(0) }}"
+
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.eb_initial_reading
+      data:
+        value: "{{ trigger.json.bill.extra.initialReading | float(0) }}"
+
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.eb_final_reading
+      data:
+        value: "{{ trigger.json.bill.extra.finalReading | float(0) }}"
+
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.eb_bill_date
+      data:
+        value: "{{ trigger.json.bill.billDate }}"
+
+    - action: notify.notify
       data:
         title: "TNEB Bill Generated"
         message: >-
-          Bill for {{ trigger.json.billMonth }}: Rs.{{ trigger.json.bill.amountDue }}
+          Bill Amount: Rs.{{ trigger.json.bill.amountDue }}
           Units: {{ trigger.json.bill.extra.unitsConsumed }} kWh
           Due: {{ trigger.json.bill.dueDate }}
           Period: {{ trigger.json.bill.billPeriod }}
-
-    # Compare with smart meter (adjust entity_id to your smart meter sensor)
-    # - service: notify.notify
-    #   data:
-    #     title: "TNEB vs Smart Meter"
-    #     message: >-
-    #       EB Units: {{ trigger.json.bill.extra.unitsConsumed }} kWh
-    #       Smart Meter: {{ states('sensor.smart_energy_meter') }} kWh
-    #       Difference: {{ (trigger.json.bill.extra.unitsConsumed | float - states('sensor.smart_energy_meter') | float) | round(1) }} kWh
-
-    # Reset smart meter counter (adjust to your entity/service)
-    # - service: utility_meter.calibrate
-    #   target:
-    #     entity_id: sensor.smart_energy_meter
-    #   data:
-    #     value: 0
+  mode: single

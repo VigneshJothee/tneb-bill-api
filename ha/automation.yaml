@@ -68,11 +68,32 @@
           EB Cost: Rs.{{ trigger.json.bill.amountDue }}
           Smart Meter Cost: Rs.{{ states('sensor.energy_meter_eb_cost') | round(2) }}
 
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.smart_meter_last_units
+      data:
+        value: "{{ states('sensor.energy_meter_total_energy') | float(0) | round(1) }}"
+
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.smart_meter_last_cost
+      data:
+        value: "{{ states('sensor.energy_meter_eb_cost') | float(0) | round(2) }}"
+
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.smart_meter_last_reading_date
+      data:
+        value: "{{ now().strftime('%Y-%m-%d %H:%M') }}"
+
     - action: script.energy_meter_reading_reset
       data: {}
 
     - action: notify.notify
       data:
         title: "Smart Meter Reset"
-        message: "Energy meter readings have been reset for the new billing cycle."
+        message: >-
+          Saved last readings before reset:
+          Units: {{ states('input_number.smart_meter_last_units') }} kWh
+          Cost: Rs.{{ states('input_number.smart_meter_last_cost') }}
   mode: single

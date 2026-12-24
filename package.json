@@ -14,12 +14,14 @@
   },
   "dependencies": {
     "fastify": "^5.12.10",
+    "node-cron": "^4.6.1",
     "pdf-parse": "^2.4.5",
+    "tsx": "^4.23.16",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "tsx": "^4.23.16",
+    "@types/node-cron": "^3.0.11",
     "typescript": "^5.9.3"
   }
 }

@@ -1,0 +1,11 @@
+services:
+  tneb-bill-api:
+    build: .
+    container_name: tneb-bill-api
+    restart: unless-stopped
+    ports:
+      - "8095:8095"
+    env_file:
+      - .env
+    environment:
+      - HOST=0.0.0.0

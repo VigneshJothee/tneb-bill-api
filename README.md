@@ -99,6 +99,38 @@ extracted from the invoice PDF (meter readings, tariff, charges breakdown, etc.)
 3. Parses the PDF text to extract bill fields into structured JSON
 4. Caches the result in memory for `CACHE_HOURS` (default 12)
 
+## Bill generation monitor
+
+Set `HA_WEBHOOK_URL`, `TNEB_CONSUMER_NO`, and `TNEB_MOBILE` in `.env` to enable the built-in
+cron monitor. It checks for a new bill every 30 minutes on the 19th–26th of each month. When a
+bill appears, it POSTs the full bill JSON to your Home Assistant webhook:
+
+```json
+{
+  "event": "tneb_bill_generated",
+  "bill": { "status": "due", "amountDue": 3910, "unitsConsumed": "709.0", ... },
+  "billMonth": "122026",
+  "detectedAt": "2026-12-23T14:30:00.000Z"
+}
+```
+
+In HA, create a webhook automation trigger and use the payload to:
+- Send a notification
+- Compare `bill.extra.unitsConsumed` against your smart meter reading
+- Reset your smart meter counter
+
+Override the schedule with `MONITOR_SCHEDULE` (cron expression).
+
+## Docker
+
+```bash
+cp .env.example .env
+# Edit .env with your values
+docker compose up -d
+```
+
+The container binds to `0.0.0.0:8095` by default.
+
 ## Configuration (.env)
 
 | Variable | Default | Description |
@@ -107,10 +139,14 @@ extracted from the invoice PDF (meter readings, tariff, charges breakdown, etc.)
 | `PORT` | `8095` | Server port |
 | `HOST` | `127.0.0.1` | Bind address. Use `0.0.0.0` to allow other machines |
 | `CACHE_HOURS` | `12` | How long a fetched bill is reused |
+| `TNEB_CONSUMER_NO` | — | Your consumer number (enables the monitor) |
+| `TNEB_MOBILE` | — | Registered mobile number (enables the monitor) |
+| `HA_WEBHOOK_URL` | — | HA webhook URL (enables the monitor) |
+| `MONITOR_SCHEDULE` | `*/30 * 19-26 * *` | Cron schedule for the bill check |
 
 ## Notes
 
 - Bills are kept in memory only and are lost on restart.
 - A bill paid elsewhere still shows as due until the cache expires; send `refresh: true`.
 - The e-Invoice endpoint has invoices available from October 2023 onwards.
-- Before opening to a network, put HTTPS in front.
+- Before opening to a network without Docker, put HTTPS in front.

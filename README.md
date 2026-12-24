@@ -1,0 +1,116 @@
+# TNEB Bill API
+
+Returns a TNEB / TNPDCL electricity bill as JSON. Fetches the e-Invoice PDF directly from
+`tnebnet.org` — no CAPTCHA, no subscription, no third-party provider.
+
+## Run
+
+Needs Node 20.12 or newer.
+
+1. `npm install`
+2. Copy `.env.example` to `.env` and set `API_KEY` (at least 16 characters).
+3. `npm start`
+
+The server listens on `http://127.0.0.1:8095` by default.
+
+## API
+
+### `GET /health`
+
+No authentication. Returns `{ "ok": true, "provider": "tneb" }`.
+
+### `POST /v1/bills/fetch`
+
+Header `x-api-key` required.
+
+**Request body:**
+
+```json
+{
+  "serviceNumber": "05232001562",
+  "mobile": "8270525420",
+  "billMonth": "122026",
+  "refresh": false
+}
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `serviceNumber` | Yes | TNEB consumer number, 9–13 digits (spaces/hyphens stripped) |
+| `mobile` | Yes | Registered mobile number, 10 digits (leading +91 stripped) |
+| `billMonth` | No | `MMYYYY` format. Defaults to current month; falls back to previous month if current has no bill |
+| `refresh` | No | `true` to bypass the in-memory cache |
+
+**Response (200):**
+
+```json
+{
+  "status": "due",
+  "serviceNumber": "05232001562",
+  "customerName": "M.JOTHEESWARI",
+  "amountDue": 3910,
+  "currency": "INR",
+  "billDate": "2026-12-23",
+  "dueDate": "2027-01-12",
+  "billNumber": "L450261289740106",
+  "billPeriod": "22/10/2026 - 23/12/2026",
+  "extra": {
+    "tariff": "LA1A",
+    "sanctionedLoad": "4.0 KW",
+    "meterNumber": "6527284",
+    "phase": "3 phase",
+    "finalReading": "19862.0",
+    "initialReading": "19153.0",
+    "unitsConsumed": "709.0",
+    "section": "GANDHIGRAM",
+    "circle": "DINDIGUL",
+    "billingCycle": "Bi-Monthly",
+    "energyCharges": "4762.70",
+    "govtSubsidy": "-852.65",
+    "supplyType": "Regular"
+  },
+  "provider": "tneb",
+  "fetchedAt": "2026-12-24T19:00:04.435Z",
+  "cached": false
+}
+```
+
+`status` is `due` or `no_bill_due`. Dates are `yyyy-mm-dd`. `extra` holds additional fields
+extracted from the invoice PDF (meter readings, tariff, charges breakdown, etc.).
+
+**Errors:**
+
+```json
+{ "error": { "code": "invalid_request", "message": "Enter Valid Consumer No." } }
+```
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `invalid_request` | Invalid consumer number, mobile, or input format |
+| 401 | `unauthorized` | Missing or wrong `x-api-key` header |
+| 404 | `bill_not_found` | No invoice found for the given consumer number and bill month |
+| 502 | `provider_error` | TNEB returned an unexpected response |
+| 503 | `provider_unavailable` | Could not reach TNEB servers |
+
+## How it works
+
+1. Opens a session on `tnebnet.org/awp/einvoice` (captures `JSESSIONID` cookie and `ViewState`)
+2. POSTs the consumer number, mobile, and bill month to download the e-Invoice PDF
+3. Parses the PDF text to extract bill fields into structured JSON
+4. Caches the result in memory for `CACHE_HOURS` (default 12)
+
+## Configuration (.env)
+
+| Variable | Default | Description |
+|---|---|---|
+| `API_KEY` | — | Required. Callers send this in the `x-api-key` header |
+| `PORT` | `8095` | Server port |
+| `HOST` | `127.0.0.1` | Bind address. Use `0.0.0.0` to allow other machines |
+| `CACHE_HOURS` | `12` | How long a fetched bill is reused |
+
+## Notes
+
+- Bills are kept in memory only and are lost on restart.
+- A bill paid elsewhere still shows as due until the cache expires; send `refresh: true`.
+- The e-Invoice endpoint has invoices available from October 2023 onwards.
+- Before opening to a network, put HTTPS in front.

@@ -114,12 +114,31 @@ bill appears, it POSTs the full bill JSON to your Home Assistant webhook:
 }
 ```
 
-In HA, create a webhook automation trigger and use the payload to:
-- Send a notification
-- Compare `bill.extra.unitsConsumed` against your smart meter reading
-- Reset your smart meter counter
-
 Override the schedule with `MONITOR_SCHEDULE` (cron expression).
+
+## Home Assistant setup
+
+Ready-to-use HA config files are in the `ha/` folder.
+
+**1. REST sensor** — add `ha/configuration.yaml` contents to your HA `configuration.yaml`. Replace
+`TNEB_API_HOST` with your Docker host IP and `YOUR_API_KEY` with your API key. This creates:
+
+| Sensor | Description |
+|---|---|
+| `sensor.tneb_bill_status` | `due` / `no_bill_due` with all bill data as attributes |
+| `sensor.tneb_amount_due` | Amount in INR |
+| `sensor.tneb_due_date` | Payment due date |
+| `sensor.tneb_units_consumed` | kWh consumed (from EB meter) |
+| `sensor.tneb_energy_charges` | Energy charges before subsidy |
+| `sensor.tneb_govt_subsidy` | Government subsidy amount |
+| `sensor.tneb_cost_per_unit` | Effective cost per kWh |
+| `sensor.tneb_bill_period` | Billing period dates |
+| `sensor.tneb_tariff` | Tariff code (e.g. LA1A) |
+| `sensor.tneb_meter_number` | EB meter number |
+
+**2. Webhook automation** — add `ha/automation.yaml` contents to your HA automations. Set your
+`HA_WEBHOOK_URL` to `http://HA_IP:8123/api/webhook/tneb-bill-generated`. Uncomment the smart
+meter comparison and reset sections, replacing `sensor.smart_energy_meter` with your entity.
 
 ## Docker
 
